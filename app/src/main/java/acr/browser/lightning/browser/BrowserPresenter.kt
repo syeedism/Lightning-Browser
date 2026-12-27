@@ -37,6 +37,8 @@ import acr.browser.lightning.favicon.FaviconModel
 import acr.browser.lightning.html.bookmark.BookmarkPageFactory
 import acr.browser.lightning.html.history.HistoryPageFactory
 import acr.browser.lightning.preference.UserPreferencesDataStore
+import acr.browser.lightning.reader.ReadAloud
+import acr.browser.lightning.reader.ReaderScripts
 import acr.browser.lightning.resources.NumberFormatter
 import acr.browser.lightning.resources.ResourceProvider
 import acr.browser.lightning.search.SearchEngineProvider
@@ -97,6 +99,7 @@ class BrowserPresenter @Inject constructor(
     private val numberFormatter: NumberFormatter,
     private val userPreferencesDataStore: UserPreferencesDataStore,
     private val themeProvider: ThemeProvider,
+    private val readAloud: ReadAloud,
 ) {
 
     private val browserCoroutineScope = BrowserCoroutineScope(
@@ -176,6 +179,18 @@ class BrowserPresenter @Inject constructor(
         }
 
         browserCoroutineScope.launch {
+            userPreferencesDataStore.sidebarExpanded.values().collectLatest { isExpanded ->
+                state.updateSelf { copy(isSidebarExpanded = isExpanded) }
+            }
+        }
+
+        browserCoroutineScope.launch {
+            readAloud.isSpeaking.collectLatest { isSpeaking ->
+                state.updateSelf { copy(isReadingAloud = isSpeaking) }
+            }
+        }
+
+        browserCoroutineScope.launch {
             model.tabsListChanges().collectLatest { list ->
                 list.subscribeToUpdates()
 
@@ -197,6 +212,7 @@ class BrowserPresenter @Inject constructor(
     fun onViewDetached() {
         view = null
 
+        readAloud.shutdown()
         tabJobs.forEach { it.cancel() }
         allTabsJobMap.values.forEach { it.cancel() }
         browserCoroutineScope.cancel()
@@ -334,6 +350,7 @@ class BrowserPresenter @Inject constructor(
                 is BrowserUiEvent.ConfirmOpenLocalFile -> onConfirmOpenLocalFile(browserUiEvent.allow)
                 is BrowserUiEvent.NewAction -> onNewAction(browserUiEvent.action)
                 BrowserUiEvent.TabMenuClick -> onTabMenuClick()
+                BrowserUiEvent.SidebarToggleClick -> onSidebarToggleClick()
             }
         }
     }
@@ -643,8 +660,37 @@ class BrowserPresenter @Inject constructor(
                 ?.let { showAddBookmarkDialog() }
 
             MenuSelection.SETTINGS -> navigator.openSettings()
+            MenuSelection.IMMERSIVE_READER -> onImmersiveReaderClick()
+            MenuSelection.READ_ALOUD -> onReadAloudClick()
             MenuSelection.BACK -> onBackClick()
             MenuSelection.FORWARD -> onForwardClick()
+        }
+    }
+
+    private suspend fun onSidebarToggleClick() {
+        val isExpanded = userPreferencesDataStore.sidebarExpanded.get()
+        userPreferencesDataStore.sidebarExpanded.set(!isExpanded)
+    }
+
+    private suspend fun onImmersiveReaderClick() {
+        val tab = currentTab?.takeIf { !it.url.isSpecialUrl() } ?: return
+        val result = ReaderScripts.decodeResult(tab.evaluateJavascript(ReaderScripts.ENTER_READER))
+        if (result != "ok") {
+            showSnackbar(resourceProvider.stringResource(R.string.message_reader_unavailable))
+        }
+    }
+
+    private suspend fun onReadAloudClick() {
+        if (readAloud.isSpeaking.value) {
+            readAloud.stop()
+            return
+        }
+        val tab = currentTab?.takeIf { !it.url.isSpecialUrl() } ?: return
+        val text = ReaderScripts.decodeResult(tab.evaluateJavascript(ReaderScripts.READABLE_TEXT))
+        if (text.isNullOrBlank()) {
+            showSnackbar(resourceProvider.stringResource(R.string.message_read_aloud_unavailable))
+        } else {
+            readAloud.speak(text)
         }
     }
 
@@ -1309,6 +1355,8 @@ class BrowserPresenter @Inject constructor(
             TabConfiguration.DRAWER_SIDE -> state.updateSelf { copy(openTabs = true) }
 
             TabConfiguration.DRAWER_BOTTOM -> state.updateSelf { copy(openTabs = !openTabs) }
+
+            TabConfiguration.SIDEBAR -> onSidebarToggleClick()
 
             else -> currentTab?.loadFromInitializer(homePageInitializer)
         }

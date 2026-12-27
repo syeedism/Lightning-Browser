@@ -285,6 +285,14 @@
     <string name="tab_style_desktop">Desktop</string>
     <string name="tab_style_side_drawer">Side Drawer</string>
     <string name="tab_style_bottom_drawer">Bottom Drawer</string>
+    <string name="tab_style_sidebar">Vertical Tabs Sidebar</string>
+    <string name="sidebar_expand">Expand sidebar</string>
+    <string name="sidebar_collapse">Collapse sidebar</string>
+    <string name="action_immersive_reader">Immersive Reader</string>
+    <string name="action_read_aloud">Read aloud</string>
+    <string name="action_stop_read_aloud">Stop reading aloud</string>
+    <string name="message_reader_unavailable">Immersive Reader isn\'t available for this page</string>
+    <string name="message_read_aloud_unavailable">There\'s no text on this page to read aloud</string>
 
     <string name="faq">FAQ</string>
     <string name="faq_description">Frequently asked questions</string>

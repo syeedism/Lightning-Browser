@@ -48,9 +48,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -298,6 +300,19 @@ class TabAdapter @AssistedInject constructor(
 
     override suspend fun stopLoading() {
         webView().stopLoading()
+    }
+
+    override suspend fun evaluateJavascript(script: String): String? {
+        val webView = webView()
+        return withContext(coroutineDispatchers.main) {
+            suspendCancellableCoroutine { continuation ->
+                webView.evaluateJavascript(script) { result ->
+                    if (continuation.isActive) {
+                        continuation.resume(result)
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun find(query: String) {

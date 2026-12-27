@@ -224,5 +224,6 @@ private fun TabConfiguration.toDisplayString(resourceProvider: ResourceProvider)
             TabConfiguration.DESKTOP -> R.string.tab_style_desktop
             TabConfiguration.DRAWER_SIDE -> R.string.tab_style_side_drawer
             TabConfiguration.DRAWER_BOTTOM -> R.string.tab_style_bottom_drawer
+            TabConfiguration.SIDEBAR -> R.string.tab_style_sidebar
         }
     )
