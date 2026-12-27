@@ -93,6 +93,12 @@ data class BrowserViewState(
     val scrollToTab: Int = -1,
 
     val toolbarVisibility: ToolbarVisibility = ToolbarVisibility.FIXED,
+
+    // Sidebar
+    val isSidebarExpanded: Boolean = false,
+
+    // Read aloud
+    val isReadingAloud: Boolean = false,
 ) {
 
     /**
@@ -230,6 +236,10 @@ class BrowserComposeState(
 
     var toolbarVisibility: BrowserViewState.ToolbarVisibility by mutableStateOf(browserViewState.toolbarVisibility)
 
+    var isSidebarExpanded: Boolean by mutableStateOf(browserViewState.isSidebarExpanded)
+
+    var isReadingAloud: Boolean by mutableStateOf(browserViewState.isReadingAloud)
+
     fun updateFrom(browserViewState: BrowserViewState) {
         displayUrl = browserViewState.displayUrl
         searchQuery = browserViewState.searchQuery
@@ -257,5 +267,7 @@ class BrowserComposeState(
         showCustomView = browserViewState.showCustomView
         scrollToTab = browserViewState.scrollToTab
         toolbarVisibility = browserViewState.toolbarVisibility
+        isSidebarExpanded = browserViewState.isSidebarExpanded
+        isReadingAloud = browserViewState.isReadingAloud
     }
 }

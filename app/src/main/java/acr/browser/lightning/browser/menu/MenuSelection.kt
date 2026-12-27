@@ -15,6 +15,8 @@ enum class MenuSelection {
     BOOKMARKS,
     ADD_BOOKMARK,
     SETTINGS,
+    IMMERSIVE_READER,
+    READ_ALOUD,
     BACK,
     FORWARD
 }

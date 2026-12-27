@@ -21,6 +21,11 @@ sealed interface BrowserUiEvent {
     data object TabMenuClick : BrowserUiEvent
 
     /**
+     * Call when the user clicks the button that expands or collapses the vertical tab sidebar.
+     */
+    data object SidebarToggleClick : BrowserUiEvent
+
+    /**
      * Call when a new action is triggered, such as the user opening a new URL in the browser.
      */
     data class NewAction(val action: BrowserContract.Action) : BrowserUiEvent

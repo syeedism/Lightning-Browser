@@ -5,6 +5,7 @@ import acr.browser.lightning.browser.compose.BottomTabs
 import acr.browser.lightning.browser.compose.CustomView
 import acr.browser.lightning.browser.compose.DesktopTabs
 import acr.browser.lightning.browser.compose.DrawerTabs
+import acr.browser.lightning.browser.compose.SidebarTabs
 import acr.browser.lightning.browser.ui.TabConfiguration
 import acr.browser.lightning.search.SuggestionsModel
 import android.widget.FrameLayout
@@ -73,6 +74,16 @@ fun BrowserScreen(
             )
 
             TabConfiguration.DRAWER_BOTTOM -> BottomTabs(
+                useBlackStatusBarStateFlow,
+                browserFrameLayout,
+                browserViewState,
+                presenter,
+                suggestionsModel,
+                snackbarHostState,
+                lazyListState,
+            )
+
+            TabConfiguration.SIDEBAR -> SidebarTabs(
                 useBlackStatusBarStateFlow,
                 browserFrameLayout,
                 browserViewState,

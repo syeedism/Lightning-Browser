@@ -22,3 +22,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Build
         run: ./gradlew build
+      - name: Upload preview APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightning-plus-debug-apk
+          path: app/build/outputs/apk/lightningPlus/debug/*.apk
+          if-no-files-found: warn

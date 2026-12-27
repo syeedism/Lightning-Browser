@@ -87,6 +87,32 @@ fun BrowserOverflowMenu(presenter: BrowserPresenter, browserViewState: BrowserCo
                     }
                 )
             }
+            if (browserViewState.enableFullMenu) {
+                DropdownMenuItem(
+                    text = { DropdownText(stringResource(R.string.action_immersive_reader)) },
+                    onClick = {
+                        presenter.onEvent(BrowserUiEvent.MenuClick(MenuSelection.IMMERSIVE_READER))
+                        dropDownExpanded = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        DropdownText(
+                            stringResource(
+                                if (browserViewState.isReadingAloud) {
+                                    R.string.action_stop_read_aloud
+                                } else {
+                                    R.string.action_read_aloud
+                                }
+                            )
+                        )
+                    },
+                    onClick = {
+                        presenter.onEvent(BrowserUiEvent.MenuClick(MenuSelection.READ_ALOUD))
+                        dropDownExpanded = false
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { DropdownText(stringResource(R.string.action_find)) },
                 onClick = {

@@ -109,6 +109,11 @@ interface TabModel {
      */
     val findQuery: String?
 
+    /**
+     * Run the JavaScript [script] in the current page and return its raw JSON encoded result.
+     */
+    suspend fun evaluateJavascript(script: String): String?
+
     // Data
 
     /**

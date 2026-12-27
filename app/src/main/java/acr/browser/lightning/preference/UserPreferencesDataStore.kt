@@ -408,10 +408,20 @@ class UserPreferencesDataStore @Inject constructor(
         key = intPreferencesKey(TAB_CONFIGURATION),
         dataStore = dataStore,
         defaultValue = if (!screenSize.isTablet()) {
-            TabConfiguration.DRAWER_BOTTOM
+            TabConfiguration.SIDEBAR
         } else {
             TabConfiguration.DESKTOP
         }
+    )
+
+    /**
+     * True if the vertical tab sidebar is expanded to show tab titles, false if it is collapsed to
+     * a narrow strip of icons.
+     */
+    val sidebarExpanded: NonNullPreferenceStore<Boolean> = NonNullPreferenceStore(
+        key = booleanPreferencesKey(SIDEBAR_EXPANDED),
+        dataStore = dataStore,
+        defaultValue = false
     )
 
     /**
@@ -546,6 +556,7 @@ private const val THEME = "Theme"
 private const val TEXT_ENCODING = "textEncoding"
 private const val CLEAR_WEB_STORAGE_EXIT = "clearWebStorageExit"
 private const val TAB_CONFIGURATION = "tabConfiguration"
+private const val SIDEBAR_EXPANDED = "sidebarExpanded"
 private const val DO_NOT_TRACK = "doNotTrack"
 private const val SAVE_DATA = "saveData"
 private const val IDENTIFYING_HEADERS = "removeIdentifyingHeaders"
