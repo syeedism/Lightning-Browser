@@ -1,0 +1,49 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Each window runs in its own process, so each can have its own proxy: Android's web view takes one per process. -->
+    <activity
+      android:name="expo.modules.browserproxy.IsolatedTab1"
+      android:process=":tab1"
+      android:taskAffinity="${applicationId}.tab1"
+      android:launchMode="singleTask"
+      android:resizeableActivity="true"
+      android:exported="false"
+      android:label="Tab window 1"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize" />
+    <activity
+      android:name="expo.modules.browserproxy.IsolatedTab2"
+      android:process=":tab2"
+      android:taskAffinity="${applicationId}.tab2"
+      android:launchMode="singleTask"
+      android:resizeableActivity="true"
+      android:exported="false"
+      android:label="Tab window 2"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize" />
+    <activity
+      android:name="expo.modules.browserproxy.IsolatedTab3"
+      android:process=":tab3"
+      android:taskAffinity="${applicationId}.tab3"
+      android:launchMode="singleTask"
+      android:resizeableActivity="true"
+      android:exported="false"
+      android:label="Tab window 3"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize" />
+    <activity
+      android:name="expo.modules.browserproxy.IsolatedTab4"
+      android:process=":tab4"
+      android:taskAffinity="${applicationId}.tab4"
+      android:launchMode="singleTask"
+      android:resizeableActivity="true"
+      android:exported="false"
+      android:label="Tab window 4"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize" />
+  </application>
+</manifest>
