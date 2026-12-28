@@ -1,0 +1,55 @@
+name: Lightning Browser Plus APK
+
+on:
+  push:
+    branches: [ "lightning-browser-plus" ]
+    paths: [ "expo/**", ".github/workflows/browser-plus-apk.yml" ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: expo
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Install packages
+        run: bun install --frozen-lockfile
+      - name: Check types
+        run: npx tsc --noEmit && npx tsc --noEmit -p tsconfig.web.json
+      - name: Test
+        run: bun test lib
+      - name: Make the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Build release APK
+        working-directory: expo/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+      - name: Name the APK
+        run: |
+          mkdir -p ../out
+          cp android/app/build/outputs/apk/release/app-release.apk ../out/lightning-browser-plus.apk
+          ls -la ../out
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightning-browser-plus-apk
+          path: out/lightning-browser-plus.apk
+          if-no-files-found: error

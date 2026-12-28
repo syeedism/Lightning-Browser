@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* RGB channels so tailwind.config.ts can add alpha; lib/theme.ts mirrors them as hex. A high-voltage plate:
+   signal yellow on graphite. `chrome` is the bar and sidebar enamel, dark in both appearances. */
+@layer base {
+  :root {
+    --background: 247 247 248;
+    --foreground: 22 23 26;
+    --card: 255 255 255;
+    --card-foreground: 22 23 26;
+    --primary: 255 214 10;
+    --primary-foreground: 22 23 26;
+    --secondary: 233 233 236;
+    --secondary-foreground: 22 23 26;
+    --muted: 233 233 236;
+    --muted-foreground: 92 93 100;
+    --destructive: 200 30 30;
+    --destructive-foreground: 255 255 255;
+    --border: 228 228 231;
+    --input: 233 233 236;
+    --chrome: 22 23 26;
+    --chrome-raised: 44 46 52;
+    --chrome-foreground: 255 255 255;
+    --chrome-muted: 170 172 180;
+  }
+
+  .dark:root {
+    --background: 14 15 17;
+    --foreground: 245 245 247;
+    --card: 28 29 33;
+    --card-foreground: 245 245 247;
+    --primary: 255 214 10;
+    --primary-foreground: 22 23 26;
+    --secondary: 38 40 45;
+    --secondary-foreground: 245 245 247;
+    --muted: 38 40 45;
+    --muted-foreground: 160 162 170;
+    --destructive: 255 99 88;
+    --destructive-foreground: 22 23 26;
+    --border: 48 50 56;
+    --input: 38 40 45;
+    --chrome: 28 29 33;
+    --chrome-raised: 52 54 61;
+    --chrome-foreground: 255 255 255;
+    --chrome-muted: 170 172 180;
+  }
+}
+
+/* react-native-web lets Text flex-shrink (native Yoga does not), so a one-line
+   tab label in the fixed-height tab item gets squeezed and clips its glyphs. */
+[role="tablist"] [role="tab"] > div[dir] {
+  flex-shrink: 0;
+}

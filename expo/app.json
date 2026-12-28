@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Lightning Browser Plus",
+    "slug": "p4824db096ba3407bb00d920f34f06833",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "p4824db096ba3407bb00d920f34f06833",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.lightningbrowserplus.nb2hpc"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.lightningbrowserplus.nb2hpc"
+    }
+  }
+}
