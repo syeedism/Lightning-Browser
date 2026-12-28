@@ -7,6 +7,7 @@ import { tabName } from "@/components/browser/PaneGrid";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { type Automation, describeStep, type StepType } from "@/lib/browser/scripts";
+import { checkProxy, PROXY_TYPES, type ProxyServer, type ProxyType } from "@/lib/browser/proxy";
 import { activeTab, browser, effectiveZoom, useBrowser, type ZoomMode } from "@/lib/browser/store";
 import { engines } from "@/lib/browser/url";
 import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, zoomIn, zoomOut } from "@/lib/browser/zoom";
@@ -111,6 +112,85 @@ function ZoomStepper({ value, onChange, label }: { value: number; onChange: (z: 
       <IconButton label={`${label}: zoom in`} disabled={value >= MAX_ZOOM} onPress={() => set(zoomIn(value))} className="bg-secondary active:bg-muted">
         <Icon name="plus" size={18} color={c.foreground} />
       </IconButton>
+    </View>
+  );
+}
+
+function ServerForm({ server, onDone }: { server?: ProxyServer; onDone: () => void }) {
+  const [name, setName] = useState(server?.name ?? "");
+  const [type, setType] = useState<ProxyType>(server?.type ?? "http");
+  const [host, setHost] = useState(server?.host ?? "");
+  const [port, setPort] = useState(server ? String(server.port) : "");
+  const [username, setUsername] = useState(server?.username ?? "");
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const why = checkProxy({ host, port });
+    if (why) {
+      setProblem(why);
+      return;
+    }
+    setSaving(true);
+    const details = {
+      name: name.trim() || host.trim(),
+      type,
+      host: host.trim(),
+      port: Number(port),
+      username: type === "http" ? username.trim() : "",
+    };
+    const pass = type === "http" ? password : "";
+    if (server) await browser.updateProxy(server.id, details, pass || type !== "http" ? pass : undefined);
+    else await browser.addProxy(details, pass);
+    success();
+    onDone();
+  };
+
+  return (
+    <View className="gap-item p-inset">
+      <Field value={name} onChangeText={setName} placeholder="Name, e.g. Home server" accessibilityLabel="Server name" autoCapitalize="sentences" />
+      <View className="flex-row gap-stack">
+        {PROXY_TYPES.map((t) => (
+          <Pressable
+            key={t.type}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: type === t.type }}
+            onPress={() => setType(t.type)}
+            className={cn("min-h-[44px] flex-1 items-center justify-center rounded-control px-stack", type === t.type ? "bg-primary" : "bg-secondary")}
+          >
+            <Text className={cn("font-label text-[16px]", type === t.type && "text-primary-foreground")}>{t.name}</Text>
+            <Text className={cn("text-center text-[11px]", type === t.type ? "text-primary-foreground" : "text-muted-foreground")}>{t.detail}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View className="flex-row gap-stack">
+        <View className="flex-[3]">
+          <Field value={host} onChangeText={setHost} placeholder="Address, e.g. 203.0.113.5" accessibilityLabel="Server address" keyboardType="url" />
+        </View>
+        <View className="flex-1">
+          <Field value={port} onChangeText={setPort} placeholder="Port" accessibilityLabel="Port" keyboardType="number-pad" />
+        </View>
+      </View>
+      {type === "http" ? (
+        <>
+          <Field value={username} onChangeText={setUsername} placeholder="User name, if it has one" accessibilityLabel="User name" />
+          <Field
+            value={password}
+            onChangeText={setPassword}
+            placeholder={server?.username ? "Password (leave empty to keep it)" : "Password, if it has one"}
+            accessibilityLabel="Password"
+            secureTextEntry
+          />
+        </>
+      ) : null}
+      {problem ? <Text className="text-[13px] text-destructive">{problem}</Text> : null}
+      <View className="flex-row gap-stack">
+        <View className="flex-1">
+          <SmallButton label={server ? "Save server" : "Add server"} tone="primary" disabled={saving} onPress={save} />
+        </View>
+        <SmallButton label="Cancel" onPress={onDone} />
+      </View>
     </View>
   );
 }
@@ -265,6 +345,10 @@ export default function ToolsScreen() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [scriptsChanged, setScriptsChanged] = useState(false);
+  const proxies = useBrowser((s) => s.proxies);
+  const proxyId = useBrowser((s) => s.proxyId);
+  const proxyStatus = useBrowser((s) => s.proxyStatus);
+  const [editing, setEditing] = useState<string | "new" | null>(null);
 
   return (
     <ScrollView {...keyboardScrollProps} className="flex-1 bg-background" contentContainerStyle={{ ...readable, padding: space.inset, paddingTop: 0, paddingBottom: insets.bottom + space.pause }}>
@@ -311,6 +395,50 @@ export default function ToolsScreen() {
           </View>
           <ModeSwitch label="New tab zoom" value={defaultZoomMode} onChange={browser.setDefaultZoomMode} />
         </View>
+      </Section>
+
+      <Section
+        title="VPN and proxy servers"
+        note="Your own proxy servers, from a provider you use or one you run. The shield in the address bar picks one for this window, or opens a tab in its own window through another. Pages sharing the screen share one connection."
+      >
+        {!browser.proxySupported() ? (
+          <Line last>
+            <Text className="flex-1 text-[15px] text-muted-foreground">Proxies work in the phone app with an up-to-date Android System WebView.</Text>
+          </Line>
+        ) : null}
+        {proxies.map((p) =>
+          editing === p.id ? (
+            <ServerForm key={p.id} server={p} onDone={() => setEditing(null)} />
+          ) : (
+            <Line key={p.id}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${p.name}`} onPress={() => setEditing(p.id)} className="flex-1 active:opacity-70">
+                <Text className="text-[17px]">{p.name}</Text>
+                <Text className="text-[13px] text-muted-foreground">
+                  {p.type === "http" ? "HTTP" : "SOCKS5"} · {p.host}:{p.port}
+                  {p.username ? " · with login" : ""}
+                  {proxyId === p.id ? (proxyStatus === "on" ? " · in use" : proxyStatus === "failed" ? " · couldn't connect" : " · connecting") : ""}
+                </Text>
+              </Pressable>
+              <IconButton
+                label={`Delete ${p.name}`}
+                onPress={() => {
+                  browser.removeProxy(p.id);
+                  toast.show({ message: `Deleted ${p.name}` });
+                }}
+              >
+                <Icon name="trash" size={20} color={c.mutedForeground} />
+              </IconButton>
+            </Line>
+          ),
+        )}
+        {editing === "new" ? (
+          <ServerForm onDone={() => setEditing(null)} />
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setEditing("new")} className="min-h-[52px] flex-row items-center gap-item px-inset active:opacity-70">
+            <Icon name="plus" size={20} color={c.foreground} />
+            <Text className="text-[17px] font-semibold">Add a server</Text>
+          </Pressable>
+        )}
       </Section>
 
       <Section title="Search with">

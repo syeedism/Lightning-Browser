@@ -9,12 +9,14 @@ import { readable } from "@/lib/layout";
 import { space } from "@/lib/theme";
 
 function Tile({ place, onOpen }: { place: Place; onOpen: () => void }) {
+  // Site icons come from a direct request, outside the proxy, so they stay off while one is in use.
+  const proxied = useBrowser((s) => s.proxyId !== null);
   const [failed, setFailed] = useState(false);
   const host = hostOf(place.url);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${place.title}`} onPress={onOpen} className="w-[72px] items-center gap-inline active:opacity-70">
       <View className="h-[52px] w-[52px] items-center justify-center rounded-control bg-card">
-        {failed ? (
+        {failed || proxied ? (
           <Text className="font-display text-[22px] uppercase">{place.title.slice(0, 1)}</Text>
         ) : (
           <Image source={{ uri: `https://icons.duckduckgo.com/ip3/${host}.ico` }} style={{ width: 28, height: 28, borderRadius: 6 }} contentFit="contain" onError={() => setFailed(true)} />

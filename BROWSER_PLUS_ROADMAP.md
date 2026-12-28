@@ -8,5 +8,5 @@ The Expo (React Native) app lives in `expo/`. The APK is built by `.github/workf
 - [x] Saved and history screen, Tools screen
 - [x] Page scripts, automations, desktop site per tab
 - [x] Zoom per tab, Auto fit (follows the pane) or Manual
-- [ ] Proxy / VPN: one for the whole browser, plus tabs in their own window with their own proxy
+- [x] Proxy / VPN: one for the whole browser, plus tabs in their own window with their own proxy (HTTP, SOCKS5)
 - [ ] Check on a phone and finish pass

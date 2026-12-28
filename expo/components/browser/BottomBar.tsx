@@ -13,6 +13,7 @@ import { tick } from "@/lib/haptics";
 import { useThemeColors } from "@/lib/theme";
 
 import { Icon, IconButton } from "./Icon";
+import { ProxyBar } from "./ProxyBar";
 import { ZoomBar } from "./ZoomBar";
 
 /** Address and controls for the page in use, within thumb reach. */
@@ -29,10 +30,14 @@ export function BottomBar() {
   const saved = useBrowser((s) => !!address && s.bookmarks.some((b) => b.url === address));
   const input = useRef<TextInputInstance>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const [zooming, setZooming] = useState(false);
+  const [panel, setPanel] = useState<"zoom" | "vpn" | null>(null);
+  const zooming = panel === "zoom";
+  const setZooming = (next: boolean | ((z: boolean) => boolean)) =>
+    setPanel((p) => ((typeof next === "function" ? next(p === "zoom") : next) ? "zoom" : null));
+  const proxyStatus = useBrowser((s) => s.proxyStatus);
   const zoom = useBrowser((s) => effectiveZoom(s, activeTab(s)));
   const zoomed = tab.zoomMode === "manual" && zoom !== DEFAULT_ZOOM;
-  useToastClearance(zooming ? 240 : 108);
+  useToastClearance(panel ? 250 : 108);
 
   const go = () => {
     if (draft?.trim()) browser.open(draft);
@@ -41,7 +46,8 @@ export function BottomBar() {
 
   return (
     <View className="gap-inline bg-chrome px-stack pt-stack" style={{ paddingBottom: insets.bottom + 8 }}>
-      {zooming ? <ZoomBar tab={tab} onDone={() => setZooming(false)} /> : null}
+      {panel === "zoom" ? <ZoomBar tab={tab} onDone={() => setPanel(null)} /> : null}
+      {panel === "vpn" ? <ProxyBar tab={tab} onDone={() => setPanel(null)} /> : null}
       <View className="flex-row items-center gap-stack">
         <IconButton label={sidebar === "hidden" ? `Show tabs, ${tabCount} open` : "Hide tabs"} onPress={() => browser.setSidebar(sidebar === "hidden" ? "full" : "hidden")} className="gap-inline px-stack">
           <Icon name="sidebar.left" android="side_navigation" color={sidebar === "hidden" ? c.chromeForeground : c.primary} />
@@ -49,7 +55,20 @@ export function BottomBar() {
             {tabCount}
           </Text>
         </IconButton>
-        <View className="min-h-[44px] flex-1 flex-row items-center gap-stack rounded-control bg-chrome-raised pl-item">
+        <View className="min-h-[44px] flex-1 flex-row items-center gap-stack rounded-control bg-chrome-raised">
+          <IconButton
+            label={
+              proxyStatus === "on" ? "VPN on, change it" : proxyStatus === "failed" ? "VPN couldn't connect, change it" : proxyStatus === "applying" ? "VPN connecting" : "VPN off, turn it on"
+            }
+            onPress={() => setPanel((p) => (p === "vpn" ? null : "vpn"))}
+            className="min-w-[40px]"
+          >
+            <Icon
+              name={proxyStatus === "direct" ? "shield" : "shield.fill"}
+              size={18}
+              color={proxyStatus === "on" ? c.primary : proxyStatus === "failed" ? c.destructive : proxyStatus === "applying" ? c.chromeForeground : c.chromeMuted}
+            />
+          </IconButton>
           <Icon
             name={tab.private ? "eye.slash" : tab.desktop ? "desktopcomputer" : address.startsWith("https://") ? "lock" : "magnifyingglass"}
             android={tab.desktop && !tab.private ? "desktop_windows" : undefined}

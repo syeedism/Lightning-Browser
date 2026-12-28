@@ -1,7 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 
+import { openProxyWindow, proxyAvailable, setBrowserProxy } from "@/modules/browser-proxy";
+
 import { paneOf } from "./panes";
+import { type ProxyServer, type ProxyStatus, proxyRule } from "./proxy";
+import { loadProxyPasswords, proxyPassword, saveProxyPassword } from "./proxy-secrets";
 import { type Automation, buildAutomationScript, builtinScripts, type PageScript, type RunResult, type Step } from "./scripts";
 import { addPane, MAX_PANES, removePane, showTab } from "./split";
 import { type EngineId, hostOf, resolveInput } from "./url";
@@ -49,6 +53,14 @@ export type BrowserState = {
   defaultZoomMode: ZoomMode;
   /** What auto zoom worked out for each tab on screen, from its pane's size. Not saved. */
   fits: Record<string, number>;
+  /** Proxy servers the person entered; passwords are kept apart, in secure storage. */
+  proxies: ProxyServer[];
+  /** The server every tab in the main window goes through, or null for a direct connection. */
+  proxyId: string | null;
+  /** Not saved: where that connection stands right now. */
+  proxyStatus: ProxyStatus;
+  /** The window slot the next "own window" tab uses, 1 to 4. */
+  nextWindow: number;
 };
 
 let counter = 0;
@@ -116,6 +128,10 @@ function sampleState(): BrowserState {
     defaultZoom: DEFAULT_ZOOM,
     defaultZoomMode: "auto",
     fits: {},
+    proxies: [],
+    proxyId: null,
+    proxyStatus: "direct",
+    nextWindow: 1,
   };
 }
 
@@ -130,7 +146,7 @@ function set(patch: Partial<BrowserState>) {
   if (!state.ready) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const { ready: _ready, fits: _fits, tabs, ...rest } = state;
+    const { ready: _ready, fits: _fits, proxyStatus: _status, tabs, ...rest } = state;
     // Private tabs leave nothing behind; the others come back on the page they were on, at their own zoom.
     const kept = tabs.filter((t) => !t.private).map((t) => ({ ...t, url: t.current || t.url, loading: false, canBack: false, canForward: false }));
     AsyncStorage.setItem(KEY, JSON.stringify({ ...rest, tabs: kept })).catch(() => {});
@@ -161,10 +177,53 @@ export function loadBrowser() {
         ...builtinScripts.map((b) => ({ ...b, enabled: savedScripts.find((s) => s.id === b.id)?.enabled ?? b.enabled })),
         ...savedScripts.filter((s) => !s.builtin),
       ];
-      set({ ...saved, tabs, activeId, panes, scripts, defaultZoom: clampZoom(saved.defaultZoom ?? DEFAULT_ZOOM), defaultZoomMode: saved.defaultZoomMode === "manual" ? "manual" : "auto", fits: {}, ready: true });
+      const proxies = saved.proxies ?? [];
+      const proxyId = proxies.some((p) => p.id === saved.proxyId) ? (saved.proxyId as string) : null;
+      // Pages wait until the saved proxy is back in place, so none opens on the real connection first.
+      set({
+        ...saved,
+        tabs,
+        activeId,
+        panes,
+        scripts,
+        defaultZoom: clampZoom(saved.defaultZoom ?? DEFAULT_ZOOM),
+        defaultZoomMode: saved.defaultZoomMode === "manual" ? "manual" : "auto",
+        fits: {},
+        proxies,
+        proxyId,
+        proxyStatus: proxyId ? "applying" : "direct",
+        ready: true,
+      });
+      return loadProxyPasswords(proxies.map((p) => p.id)).then(() => {
+        if (proxyId) return applyProxy();
+      });
     })
     .catch(() => set({ ready: true }));
   return loading;
+}
+
+let applying = 0;
+/** Puts the chosen server in place for the main window and reloads the pages on screen once it is. */
+async function applyProxy() {
+  const run = ++applying;
+  const server = state.proxies.find((p) => p.id === state.proxyId);
+  set({ proxyStatus: server ? "applying" : "direct" });
+  const ok = await setBrowserProxy(server ? proxyRule(server) : null);
+  if (run !== applying) return;
+  if (server) set({ proxyStatus: ok ? "on" : "failed" });
+  else set({ proxyStatus: "direct" });
+  if (ok) state.panes.forEach((id) => paneOf(id)?.reload());
+}
+
+export const proxyOf = (s: BrowserState) => s.proxies.find((p) => p.id === s.proxyId);
+/**
+ * The login a page answers its proxy with, when the server has one. Written "host\nuser" so the web view gives it
+ * to the proxy alone and never to a site that asks for a login (see patches/react-native-webview).
+ */
+export function proxyLogin(s: BrowserState): { username: string; password: string } | undefined {
+  const server = proxyOf(s);
+  if (!server?.username || s.proxyStatus !== "on") return undefined;
+  return { username: `${server.host.trim().replace(/^\[|\]$/g, "")}\n${server.username}`, password: proxyPassword(server.id) };
 }
 
 export function useBrowser<T>(select: (s: BrowserState) => T): T {
@@ -286,6 +345,53 @@ export const browser = {
   },
   setDefaultZoomMode(defaultZoomMode: ZoomMode) {
     set({ defaultZoomMode });
+  },
+  /** Whether this copy of the app can route pages through a proxy at all. */
+  proxySupported: () => proxyAvailable(),
+  async addProxy(p: Omit<ProxyServer, "id">, password: string) {
+    const server = { ...p, id: newId() };
+    await saveProxyPassword(server.id, password);
+    set({ proxies: [...state.proxies, server] });
+    return server.id;
+  },
+  async updateProxy(id: string, p: Omit<ProxyServer, "id">, password: string | undefined) {
+    if (password !== undefined) await saveProxyPassword(id, password);
+    set({ proxies: state.proxies.map((x) => (x.id === id ? { ...p, id } : x)) });
+    if (state.proxyId === id) await applyProxy();
+  },
+  async removeProxy(id: string) {
+    await saveProxyPassword(id, "");
+    const wasOn = state.proxyId === id;
+    set({ proxies: state.proxies.filter((x) => x.id !== id), proxyId: wasOn ? null : state.proxyId });
+    if (wasOn) await applyProxy();
+  },
+  /** Sends every tab in the main window through a server, or back to a direct connection with null. */
+  async useProxy(id: string | null) {
+    set({ proxyId: id && state.proxies.some((p) => p.id === id) ? id : null });
+    await applyProxy();
+  },
+  retryProxy: () => applyProxy(),
+  /**
+   * Opens a tab's page in a window of its own, with its own server (or none). Four windows take turns.
+   * False where windows aren't available (the web preview).
+   */
+  openInWindow(tabId: string, serverId: string | null): boolean {
+    const tab = state.tabs.find((t) => t.id === tabId);
+    if (!tab) return false;
+    const server = state.proxies.find((p) => p.id === serverId);
+    const slot = state.nextWindow;
+    const ok = openProxyWindow({
+      url: tab.current || tab.url,
+      slot,
+      rule: server ? proxyRule(server) : null,
+      server: server?.name ?? null,
+      username: server?.username || null,
+      password: server ? proxyPassword(server.id) || null : null,
+      desktop: tab.desktop,
+      zoom: effectiveZoom(state, tab),
+    });
+    if (ok) set({ nextWindow: (slot % 4) + 1 });
+    return ok;
   },
   setSidebar(sidebar: SidebarMode) {
     set({ sidebar });

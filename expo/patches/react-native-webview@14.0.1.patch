@@ -1,0 +1,39 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+index 209b85525f0ceadae168b7575de00eafe4dba1d0..9aa85fee31e601b5621693ff4c7b462594758161 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+@@ -138,10 +138,33 @@ public class RNCWebViewClient extends WebViewClient {
+         return this.shouldOverrideUrlLoading(view, url);
+     }
+ 
++    private long lbpAuthWindow = 0;
++    private int lbpAuthTries = 0;
++
+     @Override
+     public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
+         if (basicAuthCredential != null) {
+-            handler.proceed(basicAuthCredential.username, basicAuthCredential.password);
++            // Lightning Browser Plus: a login written as "host\nuser" answers only that host (its proxy),
++            // so a site that asks for a login never receives the proxy's.
++            String user = basicAuthCredential.username;
++            int split = user == null ? -1 : user.indexOf('\n');
++            if (split < 0) {
++                handler.proceed(basicAuthCredential.username, basicAuthCredential.password);
++                return;
++            }
++            String allowed = user.substring(0, split);
++            String asked = host == null ? "" : host.replaceAll(":\\d+$", "").replaceAll("^\\[|\\]$", "");
++            long now = System.currentTimeMillis();
++            if (now - lbpAuthWindow > 10000) {
++                lbpAuthWindow = now;
++                lbpAuthTries = 0;
++            }
++            // A wrong login stops after a few tries instead of asking the proxy forever.
++            if (allowed.equalsIgnoreCase(asked) && lbpAuthTries++ < 3) {
++                handler.proceed(user.substring(split + 1), basicAuthCredential.password);
++                return;
++            }
++            handler.cancel();
+             return;
+         }
+         super.onReceivedHttpAuthRequest(view, handler, host, realm);

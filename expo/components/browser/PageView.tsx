@@ -4,7 +4,8 @@ import { TurboModuleRegistry, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { registerPane } from "@/lib/browser/panes";
 import { buildPageScript } from "@/lib/browser/scripts";
-import { browser, type Tab, useBrowser } from "@/lib/browser/store";
+import { NO_WEBRTC } from "@/lib/browser/proxy";
+import { browser, proxyLogin, proxyOf, type Tab, useBrowser } from "@/lib/browser/store";
 import { buildZoomScript } from "@/lib/browser/zoom";
 
 // The page viewer is a native part: until the installed app includes it, say so instead of crashing.
@@ -18,6 +19,9 @@ const DESKTOP_AGENT =
 /** The live page of one tab. */
 export function PageView({ tab, zoom: drawnAt }: { tab: Tab; zoom: number }) {
   const scripts = useBrowser((s) => s.scripts);
+  const proxyStatus = useBrowser((s) => s.proxyStatus);
+  const serverName = useBrowser((s) => proxyOf(s)?.name);
+  const login = useBrowser(proxyLogin);
   const ref = useRef<InstanceType<NonNullable<typeof WebView>> | null>(null);
   // Start where the tab was; after that only a typed address moves the page, its own links don't reload it.
   const [uri, setUri] = useState(tab.current || tab.url);
@@ -67,9 +71,27 @@ export function PageView({ tab, zoom: drawnAt }: { tab: Tab; zoom: number }) {
     );
   }
 
+  // While the proxy is being set, or couldn't be, the page stays shut: it would go out on the real connection.
+  if (proxyStatus === "applying" || proxyStatus === "failed") {
+    return (
+      <View className="flex-1 items-center justify-center bg-background p-margin">
+        <Text className="text-center text-[17px] font-semibold">
+          {proxyStatus === "applying" ? `Connecting through ${serverName ?? "your proxy"}` : `Couldn't use ${serverName ?? "your proxy"}`}
+        </Text>
+        <Text className="mt-stack text-center text-[15px] text-muted-foreground">
+          {proxyStatus === "applying"
+            ? "The page opens once it's in place."
+            : "This phone's web view didn't take the proxy, so pages stay closed rather than open without it. Pick another server or turn the proxy off with the shield below."}
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <WebView
       ref={ref}
+      basicAuthCredential={login}
+      injectedJavaScriptBeforeContentLoaded={proxyStatus === "on" ? NO_WEBRTC : undefined}
       source={{ uri }}
       style={{ flex: 1 }}
       incognito={tab.private}
